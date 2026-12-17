@@ -1,0 +1,120 @@
+# gh0st-Pi shared routing policy.
+#
+# One router serves Pi, HexStrike, Browser Agent and the CLI. Tier is chosen
+# first (local priority). Fallback is allowed only inside the chosen tier.
+# A failed tier never silently moves a request to the other tier.
+
+routing:
+  strategy: automatic
+  priority: local
+
+  fallback:
+    # Only "same-tier" is valid. The loader rejects other values.
+    policy: same-tier
+    max_provider_attempts: 3     # providers tried inside one tier
+    retry_per_provider: 1        # retries for transient transport errors
+    retry_delay_seconds: 1
+    timeout_seconds: 120
+
+  tiers:
+    local:
+      enabled: true
+      # direct    = llama.cpp on 127.0.0.1 directly (pi-llama-cpp compatible)
+      # omniroute = OmniRoute profile for local models (optional gateway)
+      transport: direct
+    cloud:
+      enabled: true
+      # cloud is selected only when local cannot meet the task requirements
+      # and policy allows cloud. A local outage stays a local error.
+      transport: omniroute
+      model: cloud-default
+
+  privacy:
+    # automatic  = local first; cloud allowed when local lacks the capability
+    # local-only = never send requests to cloud (CLI: --local-only)
+    mode: automatic
+    # Categories that must stay on local. Example:
+    # local_only_categories: [reverse_engineering]
+    local_only_categories: []
+    # true = request yang mengandung pola credential (private key, password=,
+    # api_key=, token Bearer, dll) dikunci ke tier local secara otomatis.
+    sensitive_detection: true
+
+  # Capabilities and minimum context required by each task category.
+  categories:
+    general_chat:
+      capabilities: [chat]
+    hard_coding:
+      capabilities: [hard_coding]
+    soft_coding:
+      capabilities: [soft_coding]
+    code_review:
+      capabilities: [code_review]
+    debugging:
+      capabilities: [debugging]
+    reverse_engineering:
+      capabilities: [reverse_engineering]
+    vulnerability_research:
+      capabilities: [vulnerability_research]
+    web_security:
+      capabilities: [web_security]
+    api_security:
+      capabilities: [api_security]
+    reconnaissance:
+      capabilities: [reconnaissance]
+    browser_automation:
+      capabilities: [browser_automation]
+    long_context_analysis:
+      capabilities: [long_context]
+      min_context: 32768
+
+  # Keyword classification used when no explicit category is given.
+  # Order matters: the first category with a match wins.
+  classification:
+    long_context_analysis: [entire repository, whole codebase, seluruh repo, long context, analisis besar]
+    code_review: [code review, review kode, tinjau kode, audit kode, pull request]
+    debugging: [debug, bug, segfault, stack trace, crash, error trace, gdb, perbaiki error]
+    reverse_engineering: [reverse engineering, disassembly, decompile, ghidra, radare2, elf, binary analysis, reversing, patch binary]
+    vulnerability_research: [vulnerability, cve, fuzzing, exploit research, poc, kerentanan]
+    web_security: [xss, sqli, ssrf, ssti, xxe, owasp, web security, sql injection, csrf]
+    api_security: [api security, graphql, jwt, openapi, rest api, idor, rate limit]
+    reconnaissance: [recon, nmap, subdomain, subfinder, port scan, footprint]
+    browser_automation: [selenium, browser, geckodriver, firefox, halaman login, dom, screenshot web]
+    hard_coding: [c++, c language, zig, assembly, asm, kernel, linker, memory management, sanitizer, low-level, unsafe, malloc, pointer]
+    soft_coding: [python, shell script, posix, bash, bash script, website, html, css, javascript, automation, mini tool]
+
+providers:
+  local:
+    direct:
+      - name: llama-cpp
+        endpoint: "${GH0ST_LOCAL_ENDPOINT:-http://127.0.0.1:8080/v1}"
+        api_key_env: LLAMA_API_KEY
+        model: auto            # discovered from GET /v1/models
+    omniroute:
+      - name: omniroute-local
+        endpoint: "${GH0ST_OMNIROUTE_ENDPOINT:-http://127.0.0.1:20128/v1}"
+        profile: local
+        api_key_env: OMNIROUTE_API_KEY
+        model: local-default
+
+  cloud:
+    omniroute:
+      - name: omniroute-cloud
+        endpoint: "${GH0ST_OMNIROUTE_ENDPOINT:-http://127.0.0.1:20128/v1}"
+        profile: cloud
+        api_key_env: OMNIROUTE_API_KEY
+        model: cloud-default
+      # Same-tier backup. Enable it after configuring a second OmniRoute cloud
+      # profile; it is never used to cross tiers.
+      - name: omniroute-cloud-backup
+        endpoint: "${GH0ST_OMNIROUTE_ENDPOINT:-http://127.0.0.1:20128/v1}"
+        profile: cloud-backup
+        api_key_env: OMNIROUTE_API_KEY
+        model: cloud-backup-default
+        enabled: false
+    direct:
+      - name: openai-compatible-cloud
+        endpoint: "${GH0ST_CLOUD_BASE_URL:-}"
+        api_key_env: GH0ST_CLOUD_API_KEY
+        model: "${GH0ST_CLOUD_MODEL:-cloud-default}"
+        enabled: false

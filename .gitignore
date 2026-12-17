@@ -1,0 +1,78 @@
+# Byte-compiled / optimized / DLL files (termasuk Python 3.14)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# C extensions / build artifacts (jika ada kompilasi lokal/native)
+*.o
+*.a
+*.out
+*.dylib
+*.dll
+*.exe
+
+# Virtual environments & package managers (termasuk uv)
+.venv/
+venv/
+ENV/
+env/
+.uv/
+uv.lock
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Testing, coverage & lint caches
+.pytest_cache/
+.coverage
+coverage.xml
+*.cover
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# Secrets, environment & local overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*secret*
+*token*
+*credentials*
+
+# Logs, runtime state & security/RE artifacts
+*.log
+logs/
+*.pid
+*.sqlite
+*.sqlite3
+*.db
+hexstrike-ai/data/artifacts/*
+!hexstrike-ai/data/artifacts/.gitkeep
+*.pcap
+*.pcapng
+*.core
+*.dmp
+*.bin.out
+*.ghidra
+*.r2
+
+# Local models / weights (jika sempat tersimpan di workspace)
+*.gguf
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+
+# Editors, IDEs & OS metadata
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db

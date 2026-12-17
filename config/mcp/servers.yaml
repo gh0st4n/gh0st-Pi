@@ -1,0 +1,139 @@
+# Central MCP server registry for gh0st-Pi.
+#
+# MCP is for external tools and capabilities; it is not an LLM gateway.
+# Servers are lazy: only enabled servers are synced to Pi. Nothing runs all
+# servers at startup.
+#
+# Placeholders are expanded from the gh0st-pi state file:
+#   {GH0ST_ROOT} {GH0ST_STATE} {HEX_DIR} {HEX_ENV} {HEX_PORT} {ROUTER_PORT} {BIN_DIR} {HOME}
+#
+# kind:
+#   stdio        = started on demand by Pi from the pi.* entry
+#   http_service = optional local service with start/stop/health support
+#   note         = evaluated, not enabled by default
+
+version: 1
+
+servers:
+  hexstrike:
+    enabled: true
+    lazy: true
+    kind: stdio
+    description: "HexStrike AI modular platform (agents, browser automation, security tools)"
+    pi:
+      command: "{HEX_ENV}/bin/python"
+      args:
+        - "{HEX_DIR}/hexstrike_mcp_modular.py"
+        - "--server"
+        - "http://127.0.0.1:{HEX_PORT}"
+      # Shared Task Router endpoint used when an agent is called with ai=true.
+      env:
+        GH0ST_ROUTER_ENDPOINT: "http://127.0.0.1:{ROUTER_PORT}/v1"
+      exposure: deferred
+    service:
+      command: ["{BIN_DIR}/gh0st-hexstrike"]
+      health_url: "http://127.0.0.1:{HEX_PORT}/health"
+      pid_file: "{GH0ST_STATE}/mcp/hexstrike.pid"
+      log_file: "{GH0ST_STATE}/mcp/hexstrike.log"
+
+  browser:
+    enabled: false
+    lazy: true
+    kind: note
+    description: "Browser automation is exposed through HexStrike browser_control; no separate MCP process is needed."
+    note: "Use the hexstrike MCP server with the browser agent or browser_control tool."
+
+  ghidra:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Ghidra MCP (optional; install Ghidra and the MCP plugin first)"
+    pi:
+      command: "ghidra-mcp"
+      args: []
+      exposure: deferred
+    note: "Not installed by gh0st-pi. Enable only after verifying the server and its dependencies."
+
+  gdb:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "GDB / Pwntools MCP (optional)"
+    pi:
+      command: "gdb-mcp"
+      args: []
+      exposure: deferred
+    note: "HexStrike already provides gdb and pwntools adapters under its approval gate."
+
+  ida:
+    enabled: false
+    lazy: true
+    kind: note
+    description: "IDA Pro MCP (optional; needs IDA Pro and an MCP plugin)"
+    note: "Not available without IDA Pro; use the HexStrike reverse_engineering agent instead."
+
+  burp:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Burp Suite MCP (optional; needs Burp Suite MCP extension)"
+    pi:
+      command: "burp-mcp"
+      args: []
+      exposure: deferred
+    note: "Not installed by gh0st-pi."
+
+  caido:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Caido MCP (optional)"
+    pi:
+      command: "caido-mcp"
+      args: []
+      exposure: deferred
+    note: "Not installed by gh0st-pi."
+
+  clangd:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "LSP / clangd MCP for C and C++ navigation (optional)"
+    pi:
+      command: "mcp-language-server"
+      args: ["--lsp", "clangd"]
+      exposure: deferred
+    note: "Requires clangd and an MCP language-server bridge."
+
+  pyright:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Pyright MCP for Python type information (optional)"
+    pi:
+      command: "pyright-mcp"
+      args: []
+      exposure: deferred
+    note: "Requires a Pyright LSP bridge."
+
+  git:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Git MCP server (optional)"
+    pi:
+      command: "mcp-server-git"
+      args: []
+      exposure: deferred
+    note: "Pi already has direct shell access to git."
+
+  codebase-memory:
+    enabled: false
+    lazy: true
+    kind: stdio
+    description: "Codebase Memory MCP (optional indexer)"
+    pi:
+      command: "codebase-memory-mcp"
+      args: []
+      exposure: deferred
+    note: "Not installed by default to keep local model context small."

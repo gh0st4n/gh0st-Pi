@@ -1,0 +1,48 @@
+# Agent metadata. Code classes own the workflow; this file can disable an
+# agent, change its description or narrow its tool whitelist.
+version: 1
+agents:
+  recon:
+    enabled: true
+    description: "DNS resolution, HTTP fingerprinting and authorized port discovery."
+    tools: [nmap, subfinder]
+
+  reverse_engineering:
+    enabled: true
+    description: "Binary metadata, strings, function recovery and protection review."
+    tools: [strings, objdump, radare2, ghidra, gdb, pwntools, angr, binwalk, checksec]
+
+  vulnerability_research:
+    enabled: true
+    description: "Template scanning, severity normalization, classification and correlation."
+    tools: [nuclei]
+
+  bug_bounty:
+    enabled: true
+    description: "Scope validation, recon, web assessment and duplicate detection."
+    tools: [nmap]
+
+  web_security:
+    enabled: true
+    description: "Security headers, CORS, cookies, path discovery and reflection probes."
+    tools: [ffuf]
+
+  api_security:
+    enabled: true
+    description: "OpenAPI discovery, GraphQL introspection and JWT analysis."
+    tools: []
+
+  browser:
+    enabled: true
+    description: "Firefox reconnaissance, interaction, client-side analysis and evidence."
+    tools: []
+
+  exploit_research:
+    enabled: true
+    description: "Offset calculation, ROP payload assembly and reviewed PoC skeletons."
+    tools: [pwntools, checksec, gdb, radare2]
+
+  report:
+    enabled: true
+    description: "Markdown and JSON report generation."
+    tools: []

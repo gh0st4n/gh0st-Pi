@@ -1,0 +1,316 @@
+#!/bin/sh
+# gh0st-pi-managed  (penanda utk uninstall.sh; jangan dihapus)
+#
+# gh0st-ai - antarmuka manajemen ekosistem gh0st-Pi.
+# Logika layanan llama ada di skrip ini; diagnostik, routing, MCP dan browser
+# didelegasikan ke integrations/cli (Python) agar tidak ada duplikasi logika.
+
+TPL_APP_DIR='@APP_DIR@'
+TPL_ROOT='@GH0ST_ROOT@'
+TPL_SV='@SV@'
+TPL_LOGDIR='@LOGDIR@'
+TPL_HEX_PORT='@HEX_PORT@'
+
+tpl() {
+  case "$1" in
+    ''|*@*) printf '%s' "$2" ;;
+    *)      printf '%s' "$1" ;;
+  esac
+}
+
+APP_DIR=$(tpl "$TPL_APP_DIR" "")
+if [ -z "$APP_DIR" ]; then
+  # Jalan langsung dari checkout repo (bin/gh0st-ai).
+  APP_DIR=$(CDPATH='' cd -- "$(dirname "$0")/.." 2>/dev/null && pwd) || APP_DIR=""
+fi
+
+export GH0ST_APP_DIR="$APP_DIR"
+export GH0ST_ROOT="${GH0ST_ROOT:-$(tpl "$TPL_ROOT" /opt/gh0st-pi)}"
+export SV="${SV:-$(tpl "$TPL_SV" /etc/sv/llama)}"
+export SVLOG_DIR="${SVLOG_DIR:-$(tpl "$TPL_LOGDIR" /var/log/llama)}"
+export HEX_PORT="${HEX_PORT:-$(tpl "$TPL_HEX_PORT" 8888)}"
+
+die() {
+  printf 'gh0st-ai: %s\n' "$*" >&2
+  exit 1
+}
+
+say() {
+  printf '%s\n' "$*"
+}
+
+usage() {
+  cat <<'EOT'
+gh0st-ai - manajemen ekosistem gh0st-Pi
+
+Layanan AI lokal:
+  gh0st-ai start                       nyalakan llama (butuh root)
+  gh0st-ai stop                        matikan llama (butuh root)
+  gh0st-ai restart                     matikan lalu nyalakan lagi
+  gh0st-ai test                        tanya satu pertanyaan ke AI lokal
+  gh0st-ai model [nomor|nama]          lihat / ganti model aktif
+  gh0st-ai model list                  daftar file .gguf
+  gh0st-ai think on|off                mode berpikir llama
+  gh0st-ai url                         alamat API/chat lokal
+  gh0st-ai logs | gh0st-ai log         lihat log llama (Ctrl+C keluar)
+  gh0st-ai service start|stop|restart|status
+
+Manajemen ekosistem:
+  gh0st-ai status                      ringkasan layanan, routing, MCP, browser
+  gh0st-ai doctor                      pemeriksaan kesehatan lengkap
+  gh0st-ai config [show|validate]      tampilkan / validasi konfigurasi
+  gh0st-ai routing status|explain|test routing policy dan uji routing
+  gh0st-ai provider list|status        daftar dan cek ketersediaan provider
+  gh0st-ai mcp list|status|enable|disable|start|stop|restart|logs|test|sync
+  gh0st-ai skills list|match|show|check  skill lokal, ukuran, dan pencarian
+  gh0st-ai browser [status|check]      diagnostik Firefox/GeckoDriver/Selenium
+  gh0st-ai help
+
+Setelah 'start', buka browser ke alamat dari 'gh0st-ai url' atau buka
+terminal baru dan ketik: pi
+EOT
+}
+
+reexec_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    return 0
+  fi
+  if command -v sudo >/dev/null 2>&1; then
+    exec sudo "$0" "$@"
+  elif command -v doas >/dev/null 2>&1; then
+    exec doas "$0" "$@"
+  fi
+  die "butuh root, tapi sudo/doas tidak ditemukan"
+}
+
+load_conf() {
+  [ -f "$SV/conf" ] || die "konfigurasi tidak ada: $SV/conf (jalankan setup.sh dulu)"
+  . "$SV/conf"
+}
+
+is_ready() {
+  curl -fsS --max-time 3 "http://127.0.0.1:$PORT/v1/models" 2>/dev/null | grep -q '"data"'
+}
+
+is_up() {
+  sv status "$SV" 2>/dev/null | grep -q '^run:'
+}
+
+wait_ready() {
+  _i=0
+  _max="${GH0ST_READY_TIMEOUT:-180}"
+  printf 'Memuat model'
+  while [ "$_i" -lt "$_max" ]; do
+    if is_ready; then
+      printf '\n'
+      say "SIAP. Ngobrol di browser: http://127.0.0.1:$PORT   |   atau terminal baru: pi"
+      return 0
+    fi
+    sleep 2
+    _i=$((_i + 2))
+    printf '.'
+  done
+  printf '\n'
+  die "belum siap setelah ${_max}s. Cek: gh0st-ai logs"
+}
+
+set_conf() {
+  _tmp="$SV/conf.new"
+  grep -v "^$1=" "$SV/conf" > "$_tmp" || true
+  printf "%s='%s'\n" "$1" "$2" >> "$_tmp"
+  mv -f "$_tmp" "$SV/conf"
+  chmod 644 "$SV/conf"
+}
+
+cmd_start() {
+  load_conf
+  [ -s "$MODELS_DIR/$MODEL_FILE" ] || die "model '$MODEL_FILE' tidak ada di $MODELS_DIR. Pilih yang ada: gh0st-ai model"
+  if is_ready; then
+    say "AI sudah nyala. Alamat: http://127.0.0.1:$PORT"
+    return 0
+  fi
+  say "Menyalakan AI dengan model $MODEL_FILE ..."
+  sv up "$SV" || die "gagal memberi perintah ke runit (service tertaut? cek: ls -l /etc/runit/runsvdir/default/llama)"
+  wait_ready
+}
+
+cmd_stop() {
+  sv down "$SV" || die "gagal mematikan service"
+  say "AI dimatikan."
+}
+
+cmd_llama_status() {
+  load_conf
+  say "Model aktif : $MODEL_FILE   (thinking: $THINK)"
+  say "Service     : $(sv status "$SV" 2>&1)"
+  if is_ready; then
+    say "AI          : SIAP -> http://127.0.0.1:$PORT"
+  elif is_up; then
+    say "AI          : sedang memuat model, tunggu sebentar"
+  else
+    say "AI          : MATI (nyalakan: gh0st-ai start)"
+  fi
+}
+
+cmd_test() {
+  load_conf
+  is_ready || die "AI belum siap. Jalankan dulu: gh0st-ai start"
+  command -v python3 >/dev/null 2>&1 || die "python3 dibutuhkan utk membaca jawaban"
+  say "Bertanya ke AI (di CPU bisa 10-60 detik)..."
+  _body='{"messages":[{"role":"user","content":"Jawab singkat dalam bahasa Indonesia: apa itu Linux?"}],"max_tokens":200}'
+  curl -fsS -m 300 -H 'Content-Type: application/json' -d "$_body" \
+    "http://127.0.0.1:$PORT/v1/chat/completions" | python3 -c 'import sys,json
+d=json.load(sys.stdin)
+t=d["choices"][0]["message"].get("content") or ""
+print(t.strip() if t.strip() else "(jawaban kosong: model masih berpikir. Coba: gh0st-ai think off)")'
+}
+
+cmd_model() {
+  load_conf
+  _n=0
+  _pick=""
+  _q=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  for _f in "$MODELS_DIR"/*.gguf; do
+    [ -e "$_f" ] || continue
+    _b=${_f##*/}
+    _n=$((_n + 1))
+    _mark=' '
+    if [ "$_b" = "$MODEL_FILE" ]; then
+      _mark='*'
+    fi
+    if [ -z "${1:-}" ] || [ "${1:-}" = "list" ]; then
+      printf ' %s %d) %s\n' "$_mark" "$_n" "$_b"
+      continue
+    fi
+    case "$_q" in
+      *[!0-9]*)
+        if printf '%s' "$_b" | tr '[:upper:]' '[:lower:]' | grep -q -F -- "$_q"; then
+          if [ -n "$_pick" ]; then
+            die "'$1' cocok dengan lebih dari satu model; tulis lebih spesifik"
+          fi
+          _pick="$_b"
+        fi
+        ;;
+      *)
+        if [ "$_q" -eq "$_n" ]; then
+          _pick="$_b"
+        fi
+        ;;
+    esac
+  done
+
+  if [ -z "${1:-}" ] || [ "${1:-}" = "list" ]; then
+    [ "$_n" -gt 0 ] || die "tidak ada file .gguf di $MODELS_DIR"
+    say "  (* = sedang dipakai)   Ganti: gh0st-ai model <nomor|sebagian-nama>"
+    say "  Saran: Qwen3-4B = cepat & ringan | Qwen3-8B = lebih pintar tapi lebih lambat"
+    return 0
+  fi
+
+  [ -n "$_pick" ] || die "model '$1' tidak ditemukan. Lihat daftar: gh0st-ai model"
+  case "$_pick" in
+    *"'"*) die "nama model tidak valid" ;;
+  esac
+  set_conf MODEL_FILE "$_pick"
+  MODEL_FILE="$_pick"
+  say "Model diganti ke: $_pick"
+  if is_up; then
+    say "AI sedang nyala; dimuat ulang..."
+    cmd_stop
+    sleep 1
+    cmd_start
+  else
+    say "AI mati; model baru dipakai pada 'gh0st-ai start'."
+  fi
+}
+
+cmd_think() {
+  case "${1:-}" in
+    on|off) : ;;
+    *) die "pakai: gh0st-ai think on|off" ;;
+  esac
+  load_conf
+  set_conf THINK "$1"
+  THINK="$1"
+  say "Thinking: $1"
+  if [ "${HAS_REASONING:-0}" != 1 ]; then
+    say "(catatan: versi llama ini tidak mengenal opsi reasoning; pengaturan tidak berefek)"
+  fi
+  if is_up; then
+    cmd_stop
+    sleep 1
+    cmd_start
+  fi
+}
+
+run_cli() {
+  _py="${GH0ST_PYTHON:-python3}"
+  command -v "$_py" >/dev/null 2>&1 || die "python3 tidak ditemukan"
+  [ -n "$APP_DIR" ] || die "direktori aplikasi gh0st-Pi tidak ditemukan"
+  PYTHONPATH="$APP_DIR${PYTHONPATH:+:$PYTHONPATH}" exec "$_py" -m integrations.cli "$@"
+}
+
+# -- Pemeriksaan root sebelum argumen digeser (butuh "$@" asli) --------------
+raw_cmd="${1:-help}"
+case "$raw_cmd" in
+  start|stop|restart|think)
+    reexec_root "$@"
+    ;;
+  service)
+    case "${2:-status}" in
+      start|stop|restart) reexec_root "$@" ;;
+    esac
+    ;;
+  model)
+    case "${2:-}" in
+      ''|list) : ;;
+      *) reexec_root "$@" ;;
+    esac
+    ;;
+esac
+
+cmd="$raw_cmd"
+case "$cmd" in
+  help|-h|--help)
+    usage
+    exit 0
+    ;;
+esac
+if [ $# -gt 0 ]; then
+  shift
+fi
+
+case "$cmd" in
+  start)          cmd_start ;;
+  stop)           cmd_stop ;;
+  restart)        cmd_stop; sleep 1; cmd_start ;;
+  test)           cmd_test ;;
+  model)          cmd_model "${1:-}" ;;
+  think)          cmd_think "${1:-}" ;;
+  log|logs)       exec tail -n 60 -f "$SVLOG_DIR/current" ;;
+  url)
+    if [ -f "$SV/conf" ]; then
+      load_conf
+      say "http://127.0.0.1:$PORT"
+    else
+      say "http://127.0.0.1:${GH0ST_PORT:-8080}"
+    fi
+    ;;
+  service)
+    service_cmd="${1:-status}"
+    case "$service_cmd" in
+      start)   cmd_start ;;
+      stop)    cmd_stop ;;
+      restart) cmd_stop; sleep 1; cmd_start ;;
+      status)  cmd_llama_status ;;
+      *)       die "pakai: gh0st-ai service start|stop|restart|status" ;;
+    esac
+    ;;
+  status|doctor|config|routing|provider|mcp|skills|browser)
+    # The command was shifted above, so pass it again explicitly.
+    run_cli "$cmd" "$@"
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac

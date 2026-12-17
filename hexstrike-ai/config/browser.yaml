@@ -1,0 +1,45 @@
+# Browser automation configuration.
+#
+# Firefox is the only supported engine: it is driven through GeckoDriver with
+# Selenium WebDriver. Chrome, Chromium and ChromeDriver are not supported and
+# are rejected at load time.
+version: 1
+browser:
+  engine: firefox
+
+  firefox:
+    binary_path: auto          # "auto", a path, or a binary name on PATH
+    headless: true
+    private_mode: true
+    window_size: 1280x900
+    user_agent: "HexStrike-BrowserAgent/7.0 (authorized assessment)"
+
+  geckodriver:
+    path: auto                 # "auto", a path, or a binary name on PATH
+    auto_download: false       # true is explicit consent for Selenium Manager
+    log_level: warn            # off | warn | info | debug
+
+  selenium:
+    page_load_timeout: 30
+    script_timeout: 30
+    implicit_wait: 0
+
+  session:
+    isolated_profiles: true
+    max_sessions: 3
+    cleanup_on_exit: true
+    idle_timeout: 900          # seconds before an idle session is closed
+    profile_root: ""           # empty -> <data_dir>/browser_profiles
+
+  network:
+    monitoring: true
+    use_webdriver_bidi: auto   # auto | on | off
+    max_events: 500
+
+  security:
+    restrict_to_authorized_scope: true
+    block_unapproved_external_navigation: true
+    require_approval_for_sensitive_actions: true
+    allow_private_networks: true
+    max_script_length: 4000
+    navigation_timeout: 30

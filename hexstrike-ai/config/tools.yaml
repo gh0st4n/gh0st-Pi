@@ -1,0 +1,181 @@
+# Tool registry metadata. Code adapters own command construction and parsing;
+# this file owns discovery, risk, timeouts and parameter validation.
+version: 1
+tools:
+  nmap:
+    category: reconnaissance
+    domain: reconnaissance
+    binary: nmap
+    risk: medium
+    timeout: 600
+    parser: nmap
+    cacheable: true
+    description: Port, service and version discovery.
+    parameters:
+      - {name: target, type: string, required: true, pattern: '^[A-Za-z0-9._:\[\]/-]{1,253}$'}
+      - {name: scan_type, type: string, default: '-sV', max_length: 120}
+      - {name: ports, type: string, default: '', max_length: 200}
+      - {name: additional_args, type: string, default: '', max_length: 300}
+
+  # sqlmap, Burp Suite and Caido are not integrated: they need a dedicated
+  # evaluation (and Burp/Caido need the upstream product first).
+  nuclei:
+    category: vulnerability_scanning
+    domain: vulnerability_research
+    binary: nuclei
+    risk: high
+    timeout: 900
+    parser: nuclei
+    cacheable: false
+    approval_action: active_testing
+    description: Template driven vulnerability scanner with JSONL output.
+    parameters:
+      - {name: target, type: string, required: true, pattern: '^[A-Za-z0-9._:\[\]/-]{1,253}$'}
+      - {name: severity, type: string, default: '', choices: ['', critical, high, medium, low, info]}
+      - {name: tags, type: string, default: '', max_length: 200}
+      - {name: templates, type: string, default: '', max_length: 300}
+
+  ffuf:
+    category: web_discovery
+    domain: web_security
+    binary: ffuf
+    risk: medium
+    timeout: 600
+    parser: ffuf
+    cacheable: false
+    approval_action: active_testing
+    description: HTTP path and content discovery with silent output parsing.
+    parameters:
+      - {name: target, type: string, required: true, pattern: '^https?://[^\s]{1,400}$'}
+      - {name: wordlist, type: path, required: true}
+      - {name: extensions, type: string, default: '', pattern: '^[A-Za-z0-9,]{0,100}$'}
+      - {name: match_codes, type: string, default: '200,204,301,302,307,401,403', pattern: '^[0-9,]{0,100}$'}
+
+  subfinder:
+    category: reconnaissance
+    domain: reconnaissance
+    binary: subfinder
+    risk: low
+    timeout: 300
+    parser: subfinder
+    cacheable: true
+    description: Passive subdomain discovery with JSONL output.
+    parameters:
+      - {name: domain, type: string, required: true, pattern: '^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$'}
+      - {name: sources, type: string, default: '', pattern: '^[A-Za-z0-9,_-]{0,200}$'}
+
+  radare2:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: r2
+    risk: low
+    timeout: 300
+    parser: radare2
+    cacheable: true
+    description: Static analysis and function listing through the r2 JSON API.
+    parameters:
+      - {name: binary, type: path, required: true}
+      - {name: analysis_level, type: string, default: aa, choices: [aaa, aa, aac]}
+
+  ghidra:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: analyzeHeadless
+    risk: medium
+    timeout: 1200
+    parser: ghidra
+    cacheable: true
+    description: Headless import and function export through a Ghidra post script.
+    parameters:
+      - {name: binary, type: path, required: true}
+      - {name: output_dir, type: path, required: false}
+
+  gdb:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: gdb
+    risk: high
+    timeout: 300
+    parser: gdb
+    cacheable: false
+    approval_action: exploit_execution
+    description: Batch mode inspection of a local binary. Runs the target process.
+    parameters:
+      - {name: binary, type: path, required: true}
+      - {name: commands, type: string, default: 'info functions', max_length: 200,
+         pattern: '^[A-Za-z0-9 _.-]+$'}
+
+  pwntools:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: ''
+    library: pwn
+    risk: low
+    timeout: 180
+    parser: pwntools
+    cacheable: true
+    description: Binary metadata and protections through the pwntools ELF parser.
+    parameters:
+      - {name: binary, type: path, required: true}
+
+  angr:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: ''
+    library: angr
+    risk: medium
+    timeout: 600
+    parser: angr
+    cacheable: true
+    description: Symbolic execution library presence and CFG recovery.
+    parameters:
+      - {name: binary, type: path, required: true}
+
+  binwalk:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: binwalk
+    risk: low
+    timeout: 300
+    parser: binwalk
+    cacheable: true
+    description: Firmware and embedded file signature scanning.
+    parameters:
+      - {name: binary, type: path, required: true}
+
+  checksec:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: checksec
+    risk: low
+    timeout: 120
+    parser: checksec
+    cacheable: true
+    description: Binary mitigation report (NX, PIE, RELRO, canary).
+    parameters:
+      - {name: binary, type: path, required: true}
+
+  strings:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: strings
+    risk: low
+    timeout: 180
+    parser: strings
+    cacheable: true
+    description: Printable string extraction with a minimum length filter.
+    parameters:
+      - {name: binary, type: path, required: true}
+      - {name: min_length, type: int, default: 6, minimum: 4, maximum: 64}
+
+  objdump:
+    category: reverse_engineering
+    domain: reverse_engineering
+    binary: objdump
+    risk: low
+    timeout: 300
+    parser: objdump
+    cacheable: true
+    description: ELF section headers and symbols.
+    parameters:
+      - {name: binary, type: path, required: true}

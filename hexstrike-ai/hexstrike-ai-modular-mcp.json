@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "hexstrike-ai-modular": {
+      "command": "python3",
+      "args": [
+        "/path/to/hexstrike-ai/hexstrike_mcp_modular.py",
+        "--server",
+        "http://127.0.0.1:8888"
+      ],
+      "env": {
+        "HEXSTRIKE_API_TOKEN": "",
+        "HEXSTRIKE_APPROVAL_TOKEN": ""
+      },
+      "description": "HexStrike AI modular platform: 9 MCP tools over the scoped, approval gated API. Requires python3 -m api.app to be running.",
+      "timeout": 600,
+      "alwaysAllow": []
+    }
+  }
+}

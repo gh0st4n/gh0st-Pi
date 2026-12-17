@@ -1,0 +1,8 @@
+# Example scope document. Point HEXSTRIKE_SCOPE_FILE at a copy of this file
+# and fill in only assets you are authorized to test.
+in_scope:
+  - localhost
+  - 127.0.0.1
+  - "*.local"
+
+out_of_scope: []

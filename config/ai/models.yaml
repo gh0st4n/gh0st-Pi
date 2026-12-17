@@ -1,0 +1,54 @@
+# Model registry for local GGUF files and cloud model profiles.
+# Setup downloads local models from repo/file; it never downloads every entry
+# automatically. Capabilities feed the shared Task Router.
+
+version: 1
+
+models:
+  - id: Qwen3-4B-Q4_K_M.gguf
+    repo: unsloth/Qwen3-4B-GGUF
+    file: Qwen3-4B-Q4_K_M.gguf
+    tier: local
+    context: 16384
+    default: true
+    capabilities: [chat, tools, soft_coding, debugging, code_review, reconnaissance, browser_automation]
+
+  - id: Qwen3-8B-Q4_K_M.gguf
+    repo: unsloth/Qwen3-8B-GGUF
+    file: Qwen3-8B-Q4_K_M.gguf
+    tier: local
+    context: 16384
+    capabilities: [chat, tools, soft_coding, hard_coding, coding, debugging, code_review, reconnaissance, browser_automation, vulnerability_research, web_security, api_security]
+
+  - id: Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+    repo: unsloth/Qwen2.5-Coder-7B-Instruct-GGUF
+    file: Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
+    tier: local
+    context: 16384
+    capabilities: [chat, tools, soft_coding, hard_coding, coding, debugging, code_review, reverse_engineering, vulnerability_research, web_security, api_security, reconnaissance, browser_automation]
+    preferred_for: [hard_coding, reverse_engineering, vulnerability_research]
+
+  - id: Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf
+    repo: unsloth/Qwen2.5-Coder-3B-Instruct-GGUF
+    file: Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf
+    tier: local
+    context: 16384
+    capabilities: [chat, tools, soft_coding, coding, debugging]
+
+  - id: glm-4-9b-chat-abliterated-Q4_K_M.gguf
+    repo: bartowski/glm-4-9b-chat-abliterated-GGUF
+    file: glm-4-9b-chat-abliterated-Q4_K_M.gguf
+    tier: local
+    context: 8192
+    manual_only: true
+    capabilities: [chat, tools, coding, soft_coding, reverse_engineering, vulnerability_research]
+
+cloud_models:
+  - id: cloud-default
+    tier: cloud
+    context: 128000
+    capabilities: [chat, tools, soft_coding, hard_coding, coding, debugging, code_review, reverse_engineering, vulnerability_research, web_security, api_security, reconnaissance, browser_automation, long_context]
+  - id: cloud-backup-default
+    tier: cloud
+    context: 128000
+    capabilities: [chat, tools, soft_coding, hard_coding, coding, debugging, code_review, reverse_engineering, vulnerability_research, web_security, api_security, reconnaissance, browser_automation, long_context]

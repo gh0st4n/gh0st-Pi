@@ -1,0 +1,2 @@
+{"arch":"x86","bits":64,"os":"linux","stripped":true}
+[{"name":"main","offset":4198624,"size":128,"nbbs":5,"type":"fcn"},{"name":"sym.imp.puts","offset":4198448,"size":16,"nbbs":1,"type":"sym"}]
