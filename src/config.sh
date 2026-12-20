@@ -112,7 +112,8 @@ if [ -z "${MODELS_LIST:-}" ]; then
 unsloth/Qwen3-8B-GGUF|Qwen3-8B-Q4_K_M.gguf
 unsloth/Qwen2.5-Coder-7B-Instruct-GGUF|Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf
 unsloth/Qwen2.5-Coder-3B-Instruct-GGUF|Qwen2.5-Coder-3B-Instruct-Q4_K_M.gguf
-bartowski/glm-4-9b-chat-abliterated-GGUF|glm-4-9b-chat-abliterated-Q4_K_M.gguf'
+bartowski/glm-4-9b-chat-abliterated-GGUF|glm-4-9b-chat-abliterated-Q4_K_M.gguf
+mradermacher/Ministral-3-8B-Instruct-2512-BF16-abliterated-GGUF|Ministral-3-8B-Instruct-2512-BF16-abliterated.Q4_K_M.gguf'
   else
     # Default: hanya model default (~2.5 GB). Model lain diunduh saat diminta:
     #   sudo env GH0ST_DOWNLOAD_ALL_MODELS=1 sh setup.sh
